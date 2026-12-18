@@ -1,0 +1,12 @@
+{
+  "guid": "d0b38ae2-f73a-45b8-9a8f-7f2e4db65063",
+  "name": "Seasonal Section",
+  "description": "Adds a seasonal row of movies and shows to the home page.",
+  "overview": "Seasonal home page row (Christmas, Halloween and more)",
+  "owner": "local",
+  "category": "General",
+  "version": "1.0.0.0",
+  "status": "Active",
+  "autoUpdate": false,
+  "imagePath": "logo.png"
+}
