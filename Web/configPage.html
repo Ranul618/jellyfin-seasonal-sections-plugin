@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html>
+<head><title>Seasonal Section</title></head>
+<body>
+<div id="seasonalConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-require="emby-input,emby-button,emby-select,emby-checkbox">
+  <div data-role="content">
+    <div class="content-primary">
+      <h2>Seasonal Section</h2>
+      <p>Adds a row to the home page while a season is on. Only administrators can see and change these settings.
+         Changes reach people's home pages within about 10 minutes (or when they reload the page).</p>
+      <form id="seasonalForm">
+        <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" id="Enabled" /><span>Show the seasonal section on the home page</span></label>
+        <div class="selectContainer">
+          <select is="emby-select" id="Position" label="Where it appears">
+            <option value="top">Top of the home page</option>
+            <option value="middle">After Continue Watching and Next Up</option>
+            <option value="bottom">Bottom of the home page</option>
+          </select>
+        </div>
+        <div class="inputContainer"><input is="emby-input" type="number" id="MaxItems" min="1" max="100" step="1" label="Items per row" /></div>
+
+        <h3>Seasons</h3>
+        <div class="fieldDescription">
+          A season shows only between its start and end dates every year. Items are found by matching the keywords
+          against titles, tags and genres. Put {season} in a title to insert the season name. If seasons overlap, all of them show.
+          Easter moves each year, so adjust its dates when needed.
+        </div>
+        <div id="seasonList"></div>
+        <div style="margin:1em 0">
+          <button is="emby-button" type="button" class="raised" id="addSeason"><span>Add a season</span></button>
+          <button is="emby-button" type="button" class="raised" id="resetSeasons"><span>Reset seasons to defaults</span></button>
+        </div>
+        <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+      </form>
+    </div>
+  </div>
+  <script type="text/javascript">
+    (function () {
+      var pluginId = 'd0b38ae2-f73a-45b8-9a8f-7f2e4db65063';
+      var page = document.querySelector('#seasonalConfigPage');
+      var list = page.querySelector('#seasonList');
+      var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      var PREVIEW_KEY = 'seasonalPreview';
+
+      function esc(text) {
+        return String(text == null ? '' : text).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+      function previewId() { try { return localStorage.getItem(PREVIEW_KEY); } catch (e) { return null; } }
+      function monthOptions(selected) {
+        return MONTHS.map(function (m, i) {
+          return '<option value="' + (i + 1) + '"' + (i + 1 === Number(selected) ? ' selected' : '') + '>' + m + '</option>';
+        }).join('');
+      }
+      function layoutOptions(selected) {
+        return [['both', 'One row with movies and shows together'], ['movies', 'Movies only'], ['shows', 'TV shows only'],
+          ['separate', 'Two rows: movies, then TV shows']].map(function (o) {
+          return '<option value="' + o[0] + '"' + (o[0] === selected ? ' selected' : '') + '>' + o[1] + '</option>';
+        }).join('');
+      }
+      function field(card, name) { return card.querySelector('[data-field="' + name + '"]'); }
+
+      function summaryText(card) {
+        var m1 = MONTHS[Number(field(card, 'StartMonth').value) - 1] || '';
+        var m2 = MONTHS[Number(field(card, 'EndMonth').value) - 1] || '';
+        return (field(card, 'Name').value || 'New season') + ': ' + m1 + ' ' + field(card, 'StartDay').value + ' to ' + m2 + ' '
+          + field(card, 'EndDay').value + (field(card, 'Enabled').checked ? '' : ' (off)');
+      }
+      function syncCard(card) {
+        card.querySelector('summary').textContent = summaryText(card);
+        var layout = field(card, 'Layout').value;
+        card.querySelector('.titleBoth').style.display = layout === 'both' ? '' : 'none';
+        card.querySelector('.titleMovies').style.display = (layout === 'movies' || layout === 'separate') ? '' : 'none';
+        card.querySelector('.titleShows').style.display = (layout === 'shows' || layout === 'separate') ? '' : 'none';
+        var button = card.querySelector('.previewSeason span');
+        button.textContent = previewId() === card.getAttribute('data-id') ? 'Stop previewing' : 'Preview in this browser';
+      }
+
+      function addCard(season) {
+        var card = document.createElement('details');
+        card.className = 'seasonCard';
+        card.style.cssText = 'border:1px solid rgba(128,128,128,.4);border-radius:6px;padding:.6em 1em;margin:.8em 0';
+        card.setAttribute('data-id', season.Id);
+        card.innerHTML =
+          '<summary style="cursor:pointer;font-weight:600"></summary>'
+          + '<label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-field="Enabled"' + (season.Enabled ? ' checked' : '') + ' /><span>This season is on</span></label>'
+          + '<div class="inputContainer"><input is="emby-input" type="text" data-field="Name" label="Season name" value="' + esc(season.Name) + '" /></div>'
+          + '<div style="display:flex;gap:1em;flex-wrap:wrap">'
+          + '<div class="selectContainer" style="flex:1;min-width:10em"><select is="emby-select" data-field="StartMonth" label="Starts in">' + monthOptions(season.StartMonth) + '</select></div>'
+          + '<div class="inputContainer" style="width:6em"><input is="emby-input" type="number" min="1" max="31" data-field="StartDay" label="Day" value="' + esc(season.StartDay) + '" /></div>'
+          + '<div class="selectContainer" style="flex:1;min-width:10em"><select is="emby-select" data-field="EndMonth" label="Ends in">' + monthOptions(season.EndMonth) + '</select></div>'
+          + '<div class="inputContainer" style="width:6em"><input is="emby-input" type="number" min="1" max="31" data-field="EndDay" label="Day" value="' + esc(season.EndDay) + '" /></div>'
+          + '</div>'
+          + '<div class="selectContainer"><select is="emby-select" data-field="Layout" label="What it shows">' + layoutOptions(season.Layout) + '</select></div>'
+          + '<div class="inputContainer titleBoth"><input is="emby-input" type="text" data-field="TitleBoth" label="Row title" value="' + esc(season.TitleBoth) + '" /></div>'
+          + '<div class="inputContainer titleMovies"><input is="emby-input" type="text" data-field="TitleMovies" label="Movies row title" value="' + esc(season.TitleMovies) + '" /></div>'
+          + '<div class="inputContainer titleShows"><input is="emby-input" type="text" data-field="TitleShows" label="TV shows row title" value="' + esc(season.TitleShows) + '" /></div>'
+          + '<div class="inputContainer"><input is="emby-input" type="text" data-field="Keywords" label="Keywords (separate with commas)" value="' + esc(season.Keywords) + '" /></div>'
+          + '<div style="margin:.6em 0">'
+          + '<button is="emby-button" type="button" class="raised moveUp"><span>Move up</span></button> '
+          + '<button is="emby-button" type="button" class="raised moveDown"><span>Move down</span></button> '
+          + '<button is="emby-button" type="button" class="raised previewSeason"><span>Preview in this browser</span></button> '
+          + '<button is="emby-button" type="button" class="raised removeSeason"><span>Delete</span></button>'
+          + '</div>';
+        list.appendChild(card);
+        syncCard(card);
+        card.addEventListener('input', function () { syncCard(card); });
+        card.addEventListener('change', function () { syncCard(card); });
+        card.querySelector('.moveUp').addEventListener('click', function () {
+          if (card.previousElementSibling) list.insertBefore(card, card.previousElementSibling);
+        });
+        card.querySelector('.moveDown').addEventListener('click', function () {
+          if (card.nextElementSibling) list.insertBefore(card.nextElementSibling, card);
+        });
+        card.querySelector('.removeSeason').addEventListener('click', function () {
+          if (window.confirm('Delete this season?')) card.remove();
+        });
+        card.querySelector('.previewSeason').addEventListener('click', function () {
+          var id = card.getAttribute('data-id');
+          try {
+            if (previewId() === id) localStorage.removeItem(PREVIEW_KEY); else localStorage.setItem(PREVIEW_KEY, id);
+          } catch (e) { /* ignore */ }
+          Array.prototype.forEach.call(list.children, syncCard);
+          Dashboard.alert(previewId() === id
+            ? 'Open the home page in this browser to see it. Only this browser is affected. Save first if you changed anything.'
+            : 'Preview stopped.');
+        });
+        return card;
+      }
+
+      function showSeasons(seasons) {
+        list.innerHTML = '';
+        (seasons || []).forEach(addCard);
+      }
+      function readSeason(card) {
+        function num(name, min, max, fallback) {
+          var n = Math.round(Number(field(card, name).value));
+          return isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+        }
+        return {
+          Id: card.getAttribute('data-id'),
+          Name: field(card, 'Name').value.trim(),
+          Enabled: field(card, 'Enabled').checked,
+          StartMonth: num('StartMonth', 1, 12, 1), StartDay: num('StartDay', 1, 31, 1),
+          EndMonth: num('EndMonth', 1, 12, 1), EndDay: num('EndDay', 1, 31, 1),
+          Layout: field(card, 'Layout').value,
+          TitleBoth: field(card, 'TitleBoth').value.trim(),
+          TitleMovies: field(card, 'TitleMovies').value.trim(),
+          TitleShows: field(card, 'TitleShows').value.trim(),
+          Keywords: field(card, 'Keywords').value.trim()
+        };
+      }
+
+      page.addEventListener('pageshow', function () {
+        Dashboard.showLoadingMsg();
+        ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+          page.querySelector('#Enabled').checked = config.Enabled;
+          page.querySelector('#Position').value = config.Position;
+          page.querySelector('#MaxItems').value = config.MaxItems;
+          showSeasons(config.Seasons);
+          Dashboard.hideLoadingMsg();
+        });
+      });
+
+      page.querySelector('#addSeason').addEventListener('click', function () {
+        var card = addCard({
+          Id: 'season' + Date.now().toString(36), Name: '', Enabled: true, StartMonth: 1, StartDay: 1, EndMonth: 1, EndDay: 31,
+          Layout: 'both', TitleBoth: '', TitleMovies: '', TitleShows: '', Keywords: ''
+        });
+        card.open = true;
+        card.scrollIntoView({ block: 'center' });
+      });
+
+      page.querySelector('#resetSeasons').addEventListener('click', function () {
+        if (!window.confirm('Replace all seasons with the built-in list? Your changes to seasons are lost once you save.')) return;
+        fetch(ApiClient.getUrl('Seasonal/defaults.json'), { cache: 'no-store' })
+          .then(function (response) { return response.json(); })
+          .then(showSeasons)
+          .catch(function () { Dashboard.alert('Could not load the defaults.'); });
+      });
+
+      page.querySelector('#seasonalForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        Dashboard.showLoadingMsg();
+        ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+          config.Enabled = page.querySelector('#Enabled').checked;
+          config.Position = page.querySelector('#Position').value;
+          var max = Math.round(Number(page.querySelector('#MaxItems').value));
+          config.MaxItems = isFinite(max) ? Math.min(100, Math.max(1, max)) : 20;
+          config.Seasons = Array.prototype.map.call(list.children, readSeason);
+          ApiClient.updatePluginConfiguration(pluginId, config).then(Dashboard.processPluginConfigurationUpdateResult);
+        });
+      });
+    })();
+  </script>
+</div>
+</body>
+</html>
